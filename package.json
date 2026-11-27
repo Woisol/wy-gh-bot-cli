@@ -1,0 +1,29 @@
+{
+  "name": "wy-gh-bot-cli",
+  "version": "0.1.0",
+  "description": "以 GitHub App 的 bot 身份评论 issue/PR 的 CLI：幂等、带审计标记、可被外部触发器调用",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node --input-type=module -e \"import { chmodSync } from 'node:fs'; chmodSync('dist/cli.js', 0o755)\"",
+    "dev": "tsx src/cli.ts",
+    "start": "node dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run build && tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@octokit/auth-app": "8.3.1",
+    "@octokit/plugin-retry": "8.1.1",
+    "@octokit/plugin-throttling": "11.0.5",
+    "@octokit/rest": "22.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.5",
+    "tsx": "4.23.15",
+    "typescript": "5.7.3"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.local
+/config.json
+/secrets/
+*.pem
+*.key
+*.tsbuildinfo
+.DS_Store

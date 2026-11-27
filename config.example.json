@@ -1,0 +1,4 @@
+{
+  "appId": 12345,
+  "privateKeyFile": "./secrets/your-app.private-key.pem"
+}
