@@ -510,7 +510,7 @@ git push
 - [x] `whoami --list-installations` 显示 `<slug>[bot]` 与 `INSTALLATION_ID`
 - [x] 测试 issue 上有评论，作者为 `<slug>[bot]`（**不是** `Woisol`）
 - [x] 同命令重跑输出 `skip`，评论数不增加
-- [ ] 会话被 superagent 唤醒后，用的是 `wy-gh-bot` 而非 `gh` 发评论
+- [x] Superagent 唤醒独立 DSH SDK 测试会话，会话调用 CLI 发出 Bot 评论
 - [x] `git status` 干净；提交里没有 `secrets/`、`config.json`、任何 `*.pem`
 
 ## 14. 已知边界（本次不做）
@@ -536,7 +536,7 @@ git push
 | 3、4、5 | 补齐严格类型、编号和参数校验，并加上配置和本地 HTTP 集成测试。默认去重键改为 SHA-256 的前 16 个十六进制字符，基于规范化正文。通过分页检查当前 App Bot 发出的完整末尾标记。查询和创建不是原子操作，调用方应串行处理同一条目。构建自动设置 CLI 可执行权限，包设置 `private: true`。 |
 | 6、12 | 本机配置文件模式为 `0600`。CC Safety Net 拦截了私钥文件权限修改，原模式 `0664` 仍需在本机终端收紧至 `0600`。暂存区按公开文件清单逐项核对。会话内通过常规 CLI 入口完成鉴权和发评。 |
 | 9、10 | `gh issue view --json comments` 的 GraphQL 输出把 Bot 作者显示为 `wy-whale`。改用 GitHub REST 的 `user.login`、`user.type` 和 `performed_via_github_app` 确认发帖身份。 |
-| 11 | 用测试标签 `wy-gh-bot:preview` 将监听范围限定在验收 Issue，先以 `observe:true` 检查轮询，再启用单次唤醒。插件 2.0.2 的 `allowAuthors` 只核对条目创建者，任意作者的评论都可能触发符合条件的条目。普通唤醒只显示 `goal` 前 200 字符，公开标题可能进入唤醒消息。单次实发核对固定评论 ID 的作者和所属 Issue，使用固定正文与事件键。验收后保留 60 秒只观察配置。 |
+| 11 | 使用 `wy-gh-bot:preview` 标签限定验收条目。原会话先用只观察模式核对轮询，随后在独立 DSH SDK 会话用固定测试模型跑通实网唤醒和回评。固定脚本核验 GitHub 评论 ID、作者和所属 Issue 后才调用 CLI。测试守已停止，Web 会话的守已恢复为每 60 秒只观察。 |
 | 12 | GitHub 返回的安装权限比计划多 `workflows: write`。CLI 按安装授予的权限，为目标仓库申请评论写权限或 `mine` 所需读权限，令牌请求排除工作流和代码写权限。App 设置中的 `Workflows: write` 建议在确认其他用途后收回。 |
 
 ### 本地验收
@@ -544,7 +544,6 @@ git push
 - `pnpm install --frozen-lockfile`、`pnpm run typecheck`、`pnpm run build` 通过，构建产物模式 `0755`。
 - `pnpm test` 共 18 项通过。覆盖配置优先级、JWT 验签、自动和显式查安装、安装账号及权限校验、跨第 11 页查重，以及 HTTP 500 和 429 时的 GET 和 POST 行为。PR 会话区发送由回环 API 验证。
 - `--help` 和 `-h` 退出码为 `0`，空参数退出码为 `2`。非法配置下无凭证预演仍通过。
-- 当前 Superagent 状态为已暂停，`lastError` 保留 worker 注入失败原文，避免守在未确认投递能力时继续轮询或重复处理。
 
 ### GitHub 与 DSH 验收
 
@@ -553,7 +552,7 @@ git push
 - 验收 Issue 的预演输出 `<!-- wy-gh-bot:issue-1-ba304c79048d6f80 -->`。实发后 REST 返回 `user.login=wy-whale[bot]`、`user.type=Bot`、`performed_via_github_app.slug=wy-whale`，正文末尾与预演标记一致。[Issue #1](https://github.com/Woisol/wy-gh-bot-cli/issues/1) · [首条 Bot 评论](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227810018)
 - 用相同命令重跑，输出 `skip: 已存在同标记评论, 本次跳过`，评论数 `1 → 1`。缩小令牌权限后重新实测 `mine` 和 `skip`，均通过。
 - `watch_doctor` 确认插件版本 2.0.2、GitHub 登录正常、仓库可访问。`watch_trace` 记录 `04:45:59` 发现 #1 的 Bot 评论，原因 `observe`，符合只观察模式。
-- 已创建一次性唤醒用的所有者留言。普通守先因当前会话忙而顺延。切换 worker 后插件报 `cannot get property "sessionController" without inject`，随后已暂停守。尝试从现有 GUI 创建独立顶层会话时，`http://100.100.255.0:6107/` 返回 `401 Unauthorized`，因此尚未拿到可接收唤醒的空闲 Web 会话。[触发留言](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227847667)
+- Web 会话的 `inline` 投递在会话忙碌时顺延。`worker` 模式报 `cannot get property "sessionController" without inject`。独立 Web 窗口返回 HTTP 401，因此改用独立 SDK 会话完成唤醒验收。[触发留言](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227847667)
 
 首次评论身份与去重可用以下命令复核。
 
@@ -563,3 +562,10 @@ gh api repos/Woisol/wy-gh-bot-cli/issues/comments/7227810018 \
 env -i "$(command -v node)" dist/cli.js comment --repo Woisol/wy-gh-bot-cli --issue 1 \
   --body "验证：wy-gh-bot 以 App 身份发评论"
 ```
+
+### Superagent 唤醒回执
+
+- 2026-11-28 05:36:42（Asia/Shanghai），安装的 `dsh-session-superagent` 2.0.2 通过 GitHub 轮询识别验收 Issue 的留言，在独立 DSH SDK 会话空闲后投递唤醒。SDK 收到新的输入并执行第 2 轮，监听历史记为 `ok: true`、`numbers: [1]`。仅模型输出和 Web 路由注册使用测试替身。GitHub 请求、监督插件、DSH 消息和 CLI 均走实际实现。
+- 被唤醒的会话先暂停测试守，再经固定脚本核验 Woisol 的触发评论并调用 CLI。GitHub REST 确认回帖创建于 05:36:45（Asia/Shanghai），作者为 `wy-whale[bot]`，类型为 `Bot`，正文末尾为 `<!-- wy-gh-bot:wake-7227847667 -->`。用相同事件键重跑返回 `skip`，Issue 评论数保持 `3 → 3`。[唤醒回评](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7228600264)
+- 插件在已投递后记录 `Ticket 登记失败（唤醒已送达）：cannot get property "sessionController" without inject`。SDK 测试进程已退出。原 Web 会话的监听配置为 `inline`、`observe:true`、`onlyNewComments:true`，间隔 60 秒，目标为带 `wy-gh-bot:preview` 标签的 Woisol 条目。
+- `allowAuthors` 只筛选 Issue 或 PR 的创建者，条目上的 Bot 评论也能触发监听。普通唤醒只显示 `goal` 前 200 字符，GitHub 标题属于外部数据。面向公开仓库启用自动回评时，应在发评前核验评论作者和目标条目，并以评论 ID 作为去重键。
