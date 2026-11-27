@@ -94,7 +94,7 @@ async function comment(flags: Flags) {
     return;
   }
 
-  const client = await createClient(loadConfig(flags), repo);
+  const client = await createClient(loadConfig(flags), repo, kind);
   const result = await postComment({ ...client, repo, number, body, dedupeKey });
   if (result.skipped) {
     console.log("skip: 已存在同标记评论, 本次跳过");
@@ -107,7 +107,7 @@ async function mine(flags: Flags) {
   const repo = requireRepo(flags);
   const number = positiveInteger(flags.number);
   if (!number) throw new UsageError("--number 应为正整数");
-  const client = await createClient(loadConfig(flags), repo);
+  const client = await createClient(loadConfig(flags), repo, "read");
   const list = await listMyComments({ ...client, repo, number });
   if (!list.length) console.log("(本工具未在该条上发过评论)");
   for (const c of list) console.log(`#${c.id}\n${c.body}\n`);

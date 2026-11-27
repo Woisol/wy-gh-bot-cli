@@ -29,7 +29,7 @@ chmod 600 config.json
 | `privateKey` | `GH_APP_PRIVATE_KEY` | `--private-key` |
 | `apiUrl` | `GH_API_URL` | `--api-url` |
 
-优先选私钥文件，避免把 PEM 内容写进命令历史。API 默认使用 `https://api.github.com`，自定义地址仅使用可信 API。
+优先选私钥文件，避免把 PEM 内容写进命令历史。API 默认使用 `https://api.github.com`，自定义地址仅使用可信 API。CLI 将安装令牌限定在目标仓库。`comment` 只请求适用的会话区评论写权限，`mine` 只请求读取权限。
 
 ## 预演、发送与查回
 

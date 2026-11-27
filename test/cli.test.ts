@@ -60,10 +60,15 @@ type StubResult = { data: unknown; status?: number; headers?: Record<string, str
 
 async function stubApi(t: TestContext, options: {
   explicitInstallation?: boolean;
+  granted?: Record<string, string>;
+  owner?: string;
   comments?: (request: IncomingMessage, url: URL, payload: { body?: string }) => StubResult;
 } = {}) {
   const calls: string[] = [];
   const errors: unknown[] = [];
+  const scopes: unknown[] = [];
+  const granted = options.granted ?? { issues: "write", pull_requests: "write", workflows: "write" };
+  const installation = { id: installationId, account: { login: options.owner ?? "demo" }, permissions: granted };
   const cwd = tempDir(t);
   let api = "";
   const server = createServer(async (request, response: ServerResponse) => {
@@ -81,11 +86,16 @@ async function stubApi(t: TestContext, options: {
         if (path === "/app") result = { data: { id: appId, name: "Fixture App", slug: "fixture-app" } };
         else if (path === "/app/installations") {
           result = { data: [{ id: installationId, account: { login: "demo" }, target_type: "User" }] };
-        } else if (path === "/repos/demo/project/installation") result = { data: { id: installationId } };
-        else {
+        } else if (path === "/repos/demo/project/installation" || path === "/app/installations/202") {
+          assert.equal(request.method, "GET");
+          result = { data: installation };
+        } else {
           assert.equal(path, "/app/installations/202/access_tokens");
           assert.equal(request.method, "POST");
-          assert.deepEqual(payload, { repositories: ["project"] });
+          assert.deepEqual(payload.repositories, ["project"]);
+          assert(payload.permissions && Object.keys(payload.permissions).length > 0);
+          assert(!("workflows" in payload.permissions));
+          scopes.push(payload.permissions);
           result = { data: { token: "stub-installation-token" }, status: 201 };
         }
       } else {
@@ -115,7 +125,7 @@ async function stubApi(t: TestContext, options: {
     appId, privateKey: pem, apiUrl: api,
     ...(options.explicitInstallation === false ? {} : { installationId }),
   }), { mode: 0o600 });
-  return { cwd, calls };
+  return { cwd, calls, scopes };
 }
 
 test("help、空参数、PR 预演和输入校验，预演不读取无效配置", async (t) => {
@@ -155,7 +165,7 @@ test("whoami 仅读本地配置，用 JWT 查询 App 与安装", async (t) => {
 test("自动定位安装，忽略其他作者冒用标记，发评后重跑跳过，mine 只报当前 App", async (t) => {
   const marker = "<!-- wy-gh-bot:evt-5 -->";
   const records = [fixtureComment(1, "someone", marker, appId), fixtureComment(2, "other-app[bot]", marker, 303)];
-  const { cwd, calls } = await stubApi(t, {
+  const { cwd, calls, scopes } = await stubApi(t, {
     explicitInstallation: false,
     comments(request, url, payload) {
       assert(url.pathname.endsWith(issuePath));
@@ -182,6 +192,42 @@ test("自动定位安装，忽略其他作者冒用标记，发评后重跑跳�
   assert.equal(mine.code, 0, mine.stderr);
   assert.doesNotMatch(mine.stdout, /^#[12]\b/m);
   assert.match(mine.stdout, /^#3\na reply\n/);
+  assert.deepEqual(scopes, [{ issues: "write" }, { issues: "write" }, { issues: "read", pull_requests: "read" }]);
+});
+
+test("PR 实发只请求 Pull requests 写权限，仍使用 issue 会话区接口", async (t) => {
+  const { cwd, calls, scopes } = await stubApi(t, {
+    granted: { pull_requests: "write", workflows: "write" },
+    comments(request, url, payload) {
+      assert(url.pathname.endsWith(issuePath));
+      if (request.method === "GET") return { data: [] };
+      assert.equal(request.method, "POST");
+      assert.equal(payload.body, "PR reply\n\n<!-- wy-gh-bot:pr-5 -->");
+      return { data: fixtureComment(1, botLogin, payload.body, appId), status: 201 };
+    },
+  });
+  const result = await invoke(cwd, "comment", "--repo=demo/project", "--pr=5", "--body=PR reply", "--dedupe-key=pr-5");
+  assert.equal(result.code, 0, result.stderr);
+  assert(calls.includes("GET /app/installations/202"));
+  assert.deepEqual(scopes, [{ pull_requests: "write" }]);
+});
+
+test("安装账号与仓库所有者不符时，在签发令牌前失败", async (t) => {
+  const { cwd, calls, scopes } = await stubApi(t, { owner: "other" });
+  const result = await invoke(cwd, ...commentArgs);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /安装账号与目标仓库所有者/);
+  assert.deepEqual(calls, ["GET /app", "GET /app/installations/202"]);
+  assert.deepEqual(scopes, []);
+});
+
+test("仅有读取权限时，在签发写令牌前提示缺少权限", async (t) => {
+  const { cwd, calls, scopes } = await stubApi(t, { granted: { issues: "read", workflows: "write" } });
+  const result = await invoke(cwd, ...commentArgs);
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /Issues 或 Pull requests 的写入权限/);
+  assert.deepEqual(calls, ["GET /app", "GET /app/installations/202"]);
+  assert.deepEqual(scopes, []);
 });
 
 test("第 11 页存在同 App 标记时，停止扫描并跳过发送", async (t) => {
