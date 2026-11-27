@@ -511,7 +511,7 @@ git push
 - [x] 测试 issue 上有评论，作者为 `<slug>[bot]`（**不是** `Woisol`）
 - [x] 同命令重跑输出 `skip`，评论数不增加
 - [ ] 会话被 superagent 唤醒后，用的是 `wy-gh-bot` 而非 `gh` 发评论
-- [ ] `git status` 干净；提交里没有 `secrets/`、`config.json`、任何 `*.pem`
+- [x] `git status` 干净；提交里没有 `secrets/`、`config.json`、任何 `*.pem`
 
 ## 14. 已知边界（本次不做）
 
@@ -544,6 +544,7 @@ git push
 - `pnpm install --frozen-lockfile`、`pnpm run typecheck`、`pnpm run build` 通过，构建产物模式 `0755`。
 - `pnpm test` 共 18 项通过。覆盖配置优先级、JWT 验签、自动和显式查安装、安装账号及权限校验、跨第 11 页查重，以及 HTTP 500 和 429 时的 GET 和 POST 行为。PR 会话区发送由回环 API 验证。
 - `--help` 和 `-h` 退出码为 `0`，空参数退出码为 `2`。非法配置下无凭证预演仍通过。
+- 当前 Superagent 状态为已暂停，`lastError` 保留 worker 注入失败原文，避免守在未确认投递能力时继续轮询或重复处理。
 
 ### GitHub 与 DSH 验收
 
@@ -552,7 +553,7 @@ git push
 - 验收 Issue 的预演输出 `<!-- wy-gh-bot:issue-1-ba304c79048d6f80 -->`。实发后 REST 返回 `user.login=wy-whale[bot]`、`user.type=Bot`、`performed_via_github_app.slug=wy-whale`，正文末尾与预演标记一致。[Issue #1](https://github.com/Woisol/wy-gh-bot-cli/issues/1) · [首条 Bot 评论](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227810018)
 - 用相同命令重跑，输出 `skip: 已存在同标记评论, 本次跳过`，评论数 `1 → 1`。缩小令牌权限后重新实测 `mine` 和 `skip`，均通过。
 - `watch_doctor` 确认插件版本 2.0.2、GitHub 登录正常、仓库可访问。`watch_trace` 记录 `04:45:59` 发现 #1 的 Bot 评论，原因 `observe`，符合只观察模式。
-- 已创建一次性唤醒用的所有者留言。普通守需要等目标会话空闲后投递。[触发留言](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227847667)
+- 已创建一次性唤醒用的所有者留言。普通守先因当前会话忙而顺延。切换 worker 后插件报 `cannot get property "sessionController" without inject`，随后已暂停守。尝试从现有 GUI 创建独立顶层会话时，`http://100.100.255.0:6107/` 返回 `401 Unauthorized`，因此尚未拿到可接收唤醒的空闲 Web 会话。[触发留言](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7227847667)
 
 首次评论身份与去重可用以下命令复核。
 
