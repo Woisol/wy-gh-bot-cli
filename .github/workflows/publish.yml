@@ -1,0 +1,51 @@
+name: Publish npm package
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Check tag matches package version
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "$GITHUB_REF_NAME" != "v$version" || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable release tag matching package.json, got $GITHUB_REF_NAME"
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
+      - name: Pack and verify npm tarball
+        id: pack
+        run: |
+          tarball=$(npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP")
+          tarball="$RUNNER_TEMP/$tarball"
+          diff -u <(printf '%s\n' package/README.md package/dist/cli.js package/package.json | LC_ALL=C sort) <(tar -tzf "$tarball" | LC_ALL=C sort)
+          npm install --global --prefix "$RUNNER_TEMP/cli-smoke" --ignore-scripts "$tarball"
+          "$RUNNER_TEMP/cli-smoke/bin/wy-gh-bot" --help
+          printf 'tarball=%s\n' "$tarball" >> "$GITHUB_OUTPUT"
+      - name: Publish verified tarball
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+          NPM_TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: npm publish "$NPM_TARBALL" --access public --ignore-scripts

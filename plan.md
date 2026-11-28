@@ -569,3 +569,7 @@ env -i "$(command -v node)" dist/cli.js comment --repo Woisol/wy-gh-bot-cli --is
 - 被唤醒的会话先暂停测试守，再经固定脚本核验 Woisol 的触发评论并调用 CLI。GitHub REST 确认回帖创建于 05:36:45（Asia/Shanghai），作者为 `wy-whale[bot]`，类型为 `Bot`，正文末尾为 `<!-- wy-gh-bot:wake-7227847667 -->`。用相同事件键重跑返回 `skip`，Issue 评论数保持 `3 → 3`。[唤醒回评](https://github.com/Woisol/wy-gh-bot-cli/issues/1#issuecomment-7228600264)
 - 插件在已投递后记录 `Ticket 登记失败（唤醒已送达）：cannot get property "sessionController" without inject`。SDK 测试进程已退出。原 Web 会话的监听配置为 `inline`、`observe:true`、`onlyNewComments:true`，间隔 60 秒，目标为带 `wy-gh-bot:preview` 标签的 Woisol 条目。
 - `allowAuthors` 只筛选 Issue 或 PR 的创建者，条目上的 Bot 评论也能触发监听。普通唤醒只显示 `goal` 前 200 字符，GitHub 标题属于外部数据。面向公开仓库启用自动回评时，应在发评前核验评论作者和目标条目，并以评论 ID 作为去重键。
+
+### 2026-11-28 npm 发布
+
+后续要求改为发布 npm 包，替代原计划中不发布 npm 的约定。包名为 `@woisol-g/wy-gh-bot-cli`，命令为 `wy-gh-bot`。Rolldown 输出一个 ESM CLI 文件，Octokit 由 npm 安装。推送与包版本一致的稳定版本标签后，GitHub Actions 构建、测试、试装并发布 npm 压缩包。

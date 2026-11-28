@@ -9,11 +9,11 @@ import { listMyComments, postComment, type ItemKind } from "./lib/reply.js";
 const USAGE = `wy-gh-bot —— 以 GitHub App 的 bot 身份评论 issue/PR
 
 用法:
-  ./dist/cli.js whoami [--list-installations]
-  ./dist/cli.js comment --repo <owner/name> (--issue <n> | --pr <n>)
-                        (--body <text> | --body-file <path>)
-                        [--dedupe-key <key>] [--dry-run]
-  ./dist/cli.js mine --repo <owner/name> --number <n>
+  wy-gh-bot whoami [--list-installations]
+  wy-gh-bot comment --repo <owner/name> (--issue <n> | --pr <n>)
+                    (--body <text> | --body-file <path>)
+                    [--dedupe-key <key>] [--dry-run]
+  wy-gh-bot mine --repo <owner/name> --number <n>
 
 配置: 命令行 > 环境变量 > 当前目录的 config.json
   --config            GH_APP_CONFIG               配置文件路径
