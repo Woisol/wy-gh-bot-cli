@@ -1,6 +1,6 @@
 {
   "name": "@woisol-g/wy-gh-bot-cli",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "以 GitHub App 的 bot 身份评论 issue/PR 的 CLI：幂等、带审计标记、可被外部触发器调用",
   "type": "module",
   "license": "MIT",
